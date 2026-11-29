@@ -18,9 +18,9 @@
         #main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
         #topbar { background: #1e1e1e; padding: 10px 20px; border-bottom: 1px solid #333; display: flex; justify-content: space-between; align-items: center; z-index: 5; }
         
-        /* Stretches the canvas to fill the entire container */
-        #screenContainer { flex: 1; background: #000; display: flex; overflow: hidden; position: relative; }
-        #screenCanvas { width: 100%; height: 100%; object-fit: fill; cursor: crosshair; display: block; }
+        /* 1:1 resolution with scrollbars */
+        #screenContainer { flex: 1; background: #000; overflow: auto; display: flex; justify-content: center; align-items: center; }
+        #screenCanvas { max-width: none; max-height: none; cursor: crosshair; }
         
         #tools { height: 200px; display: flex; background: #1e1e1e; border-top: 1px solid #333; z-index: 5; }
         #shell, #files { flex: 1; display: flex; flex-direction: column; padding: 10px; border-right: 1px solid #333; }
@@ -144,11 +144,12 @@
             } else if (e.data instanceof Blob) {
                 if (!currentClient) return;
                 
-                createImageBitmap(e.data).then(img => {
+                const img = new Image();
+                img.onload = () => {
                     const canvas = document.getElementById("screenCanvas");
                     const ctx = canvas.getContext("2d");
                     
-                    // Set canvas to exact pixel size of the remote screen
+                    // Force the canvas to exactly match the remote resolution
                     if (canvas.width !== img.width || canvas.height !== img.height) {
                         canvas.width = img.width;
                         canvas.height = img.height;
@@ -159,7 +160,10 @@
                     const rect = canvas.getBoundingClientRect();
                     scaleX = canvas.width / rect.width;
                     scaleY = canvas.height / rect.height;
-                });
+                    
+                    URL.revokeObjectURL(img.src);
+                };
+                img.src = URL.createObjectURL(e.data);
             }
         };
     }
