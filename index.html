@@ -4,34 +4,40 @@
     <title>Admin Dashboard</title>
     <style>
         body { margin: 0; padding: 0; font-family: sans-serif; background: #121212; color: #ddd; display: flex; height: 100vh; overflow: hidden; }
+        
+        /* Login */
         #loginScreen { position: fixed; inset: 0; background: #121212; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 1000; }
-        #loginScreen input { padding: 10px; font-size: 16px; margin-bottom: 10px; background: #222; color: #fff; border: 1px solid #444; border-radius: 4px; }
+        #loginScreen input { padding: 10px; font-size: 16px; margin-bottom: 10px; background: #222; color: #fff; border: 1px solid #444; border-radius: 4px; outline: none; }
         #loginScreen button { padding: 10px 20px; font-size: 16px; cursor: pointer; background: #0e639c; color: #fff; border: none; border-radius: 4px; }
         
+        /* Sidebar */
         #sidebar { width: 250px; background: #1e1e1e; border-right: 1px solid #333; display: flex; flex-direction: column; }
         #sidebar h3 { margin: 0; padding: 15px; background: #252525; border-bottom: 1px solid #333; }
         #clientList { list-style: none; padding: 0; margin: 0; overflow-y: auto; flex: 1; }
-        #clientList li { padding: 10px 15px; border-bottom: 1px solid #2a2a2a; cursor: pointer; }
+        #clientList li { padding: 10px 15px; border-bottom: 1px solid #2a2a2a; cursor: pointer; user-select: none; }
         #clientList li:hover { background: #333; }
         #clientList li.active { background: #0e639c; color: white; }
         
+        /* Main Area */
         #main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
         #topbar { background: #1e1e1e; padding: 10px 20px; border-bottom: 1px solid #333; display: flex; justify-content: space-between; align-items: center; z-index: 5; }
         
-        /* Stretches the locked canvas to fill the container */
-        #screenContainer { flex: 1; background: #000; display: flex; overflow: hidden; position: relative; }
-        #screenCanvas { width: 100%; height: 100%; object-fit: fill; cursor: crosshair; display: block; }
+        /* Screen */
+        #screenContainer { flex: 1; background: #000; display: flex; overflow: hidden; position: relative; align-items: center; justify-content: center; }
+        #screenCanvas { max-width: 100%; max-height: 100%; width: 100%; height: 100%; object-fit: contain; cursor: crosshair; display: block; }
         
+        /* Tools */
         #tools { height: 200px; display: flex; background: #1e1e1e; border-top: 1px solid #333; z-index: 5; }
-        #shell, #files { flex: 1; display: flex; flex-direction: column; padding: 10px; border-right: 1px solid #333; }
+        #shell, #files { flex: 1; display: flex; flex-direction: column; padding: 10px; border-right: 1px solid #333; overflow: hidden; }
         #shellOutput { flex: 1; background: #000; color: #0f0; padding: 10px; overflow-y: auto; font-family: monospace; font-size: 12px; margin-bottom: 10px; border: 1px solid #333; white-space: pre-wrap; }
         #shellInput { padding: 10px; background: #000; color: #fff; border: 1px solid #333; font-family: monospace; outline: none; }
         #fileList { flex: 1; overflow-y: auto; background: #000; border: 1px solid #333; padding: 5px; font-family: monospace; font-size: 12px; }
-        .file-item { padding: 4px; cursor: pointer; border-bottom: 1px solid #111; }
+        .file-item { padding: 4px; cursor: pointer; border-bottom: 1px solid #111; user-select: none; }
         .file-item:hover { background: #222; }
         button { background: #0e639c; color: white; border: none; padding: 8px 15px; cursor: pointer; border-radius: 4px; }
         button:hover { background: #1177bb; }
         
+        /* Context Menu */
         #contextMenu { position: absolute; display: none; background: #252525; border: 1px solid #444; padding: 5px 0; z-index: 1000; color: white; box-shadow: 0 2px 10px rgba(0,0,0,0.5); border-radius: 4px; }
         #contextMenu div { padding: 8px 15px; cursor: pointer; font-size: 14px; }
         #contextMenu div:hover { background: #0e639c; }
@@ -55,9 +61,11 @@
         <span id="activeClient">No client selected</span>
         <button onclick="takeScreenshot()">Take Screenshot</button>
     </div>
+    
     <div id="screenContainer">
-        <canvas id="screenCanvas"></canvas>
+        <canvas id="screenCanvas" width="1920" height="1080"></canvas>
     </div>
+    
     <div id="tools">
         <div id="shell">
             <h4>Shell</h4>
@@ -75,18 +83,32 @@
 </div>
 
 <div id="contextMenu">
-    <div id="ctxRename" onclick="renameClient()">Rename</div>
-    <div id="ctxDelete" onclick="deleteClient()">Delete</div>
-    <div id="ctxIP" onclick="grabIP()">Grab IP</div>
+    <div onclick="renameClient()">Rename</div>
+    <div onclick="deleteClient()">Delete (Kill)</div>
+    <div onclick="grabIP()">Grab IP</div>
 </div>
 
 <script>
     let ws;
     let currentClient = "";
-    let scaleX = 1, scaleY = 1;
     let contextTarget = "";
-    let lockedWidth = 0;
-    let lockedHeight = 0;
+    
+    // Rendering state
+    let latestFrame = null;
+    let isDrawing = false;
+    const canvas = document.getElementById("screenCanvas");
+    const ctx = canvas.getContext("2d");
+
+    // Mouse mapping (computed on click based on canvas)
+    function getMouseCoords(e) {
+        const rect = canvas.getBoundingClientRect();
+        // Scale from CSS pixels to actual canvas resolution (1920x1080)
+        const scaleX = canvas.width / rect.width;
+        const scaleY = canvas.height / rect.height;
+        const x = Math.round((e.clientX - rect.left) * scaleX);
+        const y = Math.round((e.clientY - rect.top) * scaleY);
+        return { x, y };
+    }
 
     function login() {
         const pass = document.getElementById("password").value;
@@ -146,31 +168,28 @@
             } else if (e.data instanceof Blob) {
                 if (!currentClient) return;
                 
+                // Load the blob into an Image object
                 const img = new Image();
                 img.onload = () => {
-                    const canvas = document.getElementById("screenCanvas");
-                    const ctx = canvas.getContext("2d");
-                    
-                    // Lock resolution on the first frame of this client
-                    if (lockedWidth === 0 || lockedHeight === 0) {
-                        lockedWidth = img.width;
-                        lockedHeight = img.height;
-                        canvas.width = lockedWidth;
-                        canvas.height = lockedHeight;
+                    latestFrame = img;
+                    if (!isDrawing) {
+                        requestAnimationFrame(drawFrame);
                     }
-                    
-                    // Stretch the incoming frame to the locked resolution
-                    ctx.drawImage(img, 0, 0, lockedWidth, lockedHeight);
-                    
-                    const rect = canvas.getBoundingClientRect();
-                    scaleX = lockedWidth / rect.width;
-                    scaleY = lockedHeight / rect.height;
-                    
                     URL.revokeObjectURL(img.src);
                 };
                 img.src = URL.createObjectURL(e.data);
             }
         };
+    }
+
+    function drawFrame() {
+        isDrawing = true;
+        if (latestFrame) {
+            // Draw the image scaled perfectly into the 1920x1080 canvas
+            ctx.drawImage(latestFrame, 0, 0, canvas.width, canvas.height);
+            latestFrame = null;
+        }
+        isDrawing = false;
     }
 
     function selectClient(name) {
@@ -180,13 +199,7 @@
         document.getElementById("activeClient").innerText = name;
         document.getElementById("shellOutput").innerText = "";
         document.getElementById("fileList").innerHTML = "";
-        
-        // Unlock resolution when switching to a new PC
-        lockedWidth = 0;
-        lockedHeight = 0;
-        
-        const canvas = document.getElementById("screenCanvas");
-        const ctx = canvas.getContext("2d");
+        latestFrame = null;
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         
         const list = document.getElementById("clientList").children;
@@ -195,6 +208,7 @@
         }
     }
 
+    // Right click context menu
     document.getElementById("clientList").addEventListener("contextmenu", (e) => {
         e.preventDefault();
         const li = e.target.closest("li");
@@ -224,16 +238,15 @@
         ws.send(`GET_IP:${contextTarget}`);
     }
 
-    document.getElementById("screenCanvas").addEventListener("mousedown", (e) => {
+    // Mouse clicks on canvas
+    canvas.addEventListener("mousedown", (e) => {
         if (!currentClient) return;
-        const rect = e.target.getBoundingClientRect();
-        const x = Math.round((e.clientX - rect.left) * scaleX);
-        const y = Math.round((e.clientY - rect.top) * scaleY);
+        const { x, y } = getMouseCoords(e);
         const btn = e.button === 0 ? 1 : (e.button === 2 ? 2 : 3);
         ws.send(`CMD:${currentClient}:CLICK:${btn}:${x}:${y}`);
     });
     
-    document.getElementById("screenCanvas").addEventListener("contextmenu", (e) => e.preventDefault());
+    canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 
     function sendShell() {
         if (!currentClient) return;
@@ -251,7 +264,6 @@
 
     function takeScreenshot() {
         if (!currentClient) return;
-        const canvas = document.getElementById("screenCanvas");
         const link = document.createElement('a');
         link.download = `screenshot_${currentClient}_${Date.now()}.jpg`;
         link.href = canvas.toDataURL('image/jpeg');
