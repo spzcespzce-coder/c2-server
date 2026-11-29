@@ -178,7 +178,7 @@
                     if (parts[1] === currentClient) {
                         const payload = parts[2];
                         if (payload.startsWith("SHELLOUT:")) {
-                            document.getElementById("shellOutput").innerText += payload.substring(9) + "\n";
+                            document.getElementById("shellOutput").innerText += payload.substring(9);
                             document.getElementById("shellOutput").scrollTop = document.getElementById("shellOutput").scrollHeight;
                         } else if (payload.startsWith("FILES:")) {
                             const rawFiles = payload.substring(6);
@@ -288,7 +288,7 @@
     // Keyboard Events
     canvas.addEventListener("keydown", (e) => {
         if (!currentClient) return;
-        e.preventDefault(); // Stop browser shortcuts
+        e.preventDefault();
         ws.send(`CMD:${currentClient}:KEYPRESS:${e.keyCode}`);
     });
 
@@ -321,7 +321,7 @@
         const cmd = input.value;
         if (!cmd) return;
         input.value = "";
-        ws.send(`CMD:${currentClient}:SHELL:${cmd}`);
+        ws.send(`CMD:${currentClient}:SHELL_INPUT:${cmd}\r\n`);
     }
 
     function refreshFiles() {
