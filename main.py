@@ -4,10 +4,10 @@ import uvicorn
 import os
 
 app = FastAPI()
-clients = {}   # name -> {"ws": websocket, "ip": ip}
+clients = {}
 admins = []
 watching = {}
-aliases = {}   # name -> new_name
+aliases = {}
 
 @app.get("/")
 async def get():
@@ -24,12 +24,11 @@ async def admin_ws(websocket: WebSocket):
             if msg == "12901290":
                 await websocket.send_text("AUTH_OK")
                 continue
-                
             if msg == "list":
                 names = []
                 for k in clients.keys():
-                    alias = aliases.get(k, k)
-                    names.append(f"{k}|{alias}")
+                    aliases_k = aliases.get(k, k)
+                    names.append(f"{k}|{aliases_k}")
                 await websocket.send_text(f"list:{','.join(names)}")
                 continue
             
@@ -48,8 +47,8 @@ async def admin_ws(websocket: WebSocket):
                 aliases[name] = new_name
                 names = []
                 for k in clients.keys():
-                    alias = aliases.get(k, k)
-                    names.append(f"{k}|{alias}")
+                    aliases_k = aliases.get(k, k)
+                    names.append(f"{k}|{aliases_k}")
                 await websocket.send_text(f"list:{','.join(names)}")
                 continue
 
