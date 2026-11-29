@@ -12,7 +12,6 @@
             --text: #ddd;
             --accent: #0e639c;
             --accent-hover: #1177bb;
-            --danger: #d32f2f;
         }
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
         body { background: var(--bg); color: var(--text); height: 100vh; display: flex; overflow: hidden; }
@@ -32,10 +31,12 @@
         
         /* Screen */
         #screenContainer { flex: 1; background: #0a0a0a; display: flex; align-items: center; justify-content: center; overflow: hidden; position: relative; }
-        #screenCanvas { max-width: 100%; max-height: 100%; object-fit: contain; cursor: crosshair; background: #000; }
+        
+        /* Lock the canvas CSS to fit, but the internal resolution is fixed */
+        #screenCanvas { max-width: 100%; max-height: 100%; object-fit: contain; cursor: crosshair; background: #000; display: block; }
         
         /* Bottom Panel */
-        #bottomPanel { height: 250px; display: flex; background: var(--sidebar); border-top: 1px solid var(--border); flex-shrink: 0; }
+        #bottomPanel { height: 220px; display: flex; background: var(--sidebar); border-top: 1px solid var(--border); flex-shrink: 0; }
         .panel-section { flex: 1; display: flex; flex-direction: column; border-right: 1px solid var(--border); overflow: hidden; }
         .panel-section:last-child { border-right: none; }
         .panel-header { padding: 10px 15px; background: #2a2a2a; font-size: 13px; font-weight: 600; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); }
@@ -89,7 +90,8 @@
     </div>
     
     <div id="screenContainer">
-        <canvas id="screenCanvas"></canvas>
+        <!-- LOCKED CANVAS RESOLUTION -->
+        <canvas id="screenCanvas" width="1920" height="1080"></canvas>
     </div>
     
     <div id="bottomPanel">
@@ -120,13 +122,18 @@
     let contextTarget = "";
     let latestFrame = null;
     let isDrawing = false;
+    
     const canvas = document.getElementById("screenCanvas");
     const ctx = canvas.getContext("2d");
+    
+    // FIXED resolution constants
+    const FIXED_WIDTH = 1920;
+    const FIXED_HEIGHT = 1080;
 
     function getMouseCoords(e) {
         const rect = canvas.getBoundingClientRect();
-        const scaleX = canvas.width / rect.width;
-        const scaleY = canvas.height / rect.height;
+        const scaleX = FIXED_WIDTH / rect.width;
+        const scaleY = FIXED_HEIGHT / rect.height;
         const x = Math.round((e.clientX - rect.left) * scaleX);
         const y = Math.round((e.clientY - rect.top) * scaleY);
         return { x, y };
@@ -206,12 +213,8 @@
     function drawFrame() {
         isDrawing = true;
         if (latestFrame) {
-            // Dynamically match canvas resolution to the received frame
-            if (canvas.width !== latestFrame.width || canvas.height !== latestFrame.height) {
-                canvas.width = latestFrame.width;
-                canvas.height = latestFrame.height;
-            }
-            ctx.drawImage(latestFrame, 0, 0);
+            // ALWAYS draw into the fixed 1920x1080 canvas
+            ctx.drawImage(latestFrame, 0, 0, FIXED_WIDTH, FIXED_HEIGHT);
             latestFrame = null;
         }
         isDrawing = false;
@@ -225,7 +228,7 @@
         document.getElementById("shellOutput").innerText = "";
         document.getElementById("fileList").innerHTML = "";
         latestFrame = null;
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.clearRect(0, 0, FIXED_WIDTH, FIXED_HEIGHT);
         
         const list = document.getElementById("clientList").children;
         for (let i = 0; i < list.length; i++) {
