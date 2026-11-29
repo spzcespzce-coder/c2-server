@@ -4,33 +4,35 @@
     <title>Admin Dashboard</title>
     <style>
         body { margin: 0; padding: 0; font-family: sans-serif; background: #121212; color: #ddd; display: flex; height: 100vh; overflow: hidden; }
-        #loginScreen { position: fixed; inset: 0; background: #121212; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 10; }
-        #loginScreen input { padding: 10px; font-size: 16px; margin-bottom: 10px; }
-        #loginScreen button { padding: 10px 20px; font-size: 16px; cursor: pointer; }
+        #loginScreen { position: fixed; inset: 0; background: #121212; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 1000; }
+        #loginScreen input { padding: 10px; font-size: 16px; margin-bottom: 10px; background: #222; color: #fff; border: 1px solid #444; border-radius: 4px; }
+        #loginScreen button { padding: 10px 20px; font-size: 16px; cursor: pointer; background: #0e639c; color: #fff; border: none; border-radius: 4px; }
+        
         #sidebar { width: 250px; background: #1e1e1e; border-right: 1px solid #333; display: flex; flex-direction: column; }
         #sidebar h3 { margin: 0; padding: 15px; background: #252525; border-bottom: 1px solid #333; }
         #clientList { list-style: none; padding: 0; margin: 0; overflow-y: auto; flex: 1; }
         #clientList li { padding: 10px 15px; border-bottom: 1px solid #2a2a2a; cursor: pointer; }
         #clientList li:hover { background: #333; }
         #clientList li.active { background: #0e639c; color: white; }
+        
         #main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
         #topbar { background: #1e1e1e; padding: 10px 20px; border-bottom: 1px solid #333; display: flex; justify-content: space-between; align-items: center; z-index: 5; }
         
-        /* Forces the screen to fill the whole area */
-        #screenContainer { flex: 1; background: #000; display: flex; overflow: hidden; position: relative; }
-        #screenCanvas { width: 100%; height: 100%; object-fit: fill; cursor: crosshair; display: block; }
+        /* Screen Container - 1:1 resolution with scrollbars */
+        #screenContainer { flex: 1; background: #000; overflow: auto; position: relative; display: block; }
+        #screenCanvas { display: block; max-width: none; max-height: none; cursor: crosshair; }
         
-        #tools { height: 250px; display: flex; background: #1e1e1e; border-top: 1px solid #333; z-index: 5; }
+        #tools { height: 200px; display: flex; background: #1e1e1e; border-top: 1px solid #333; z-index: 5; }
         #shell, #files { flex: 1; display: flex; flex-direction: column; padding: 10px; border-right: 1px solid #333; }
-        #shellOutput { flex: 1; background: #000; color: #0f0; padding: 10px; overflow-y: auto; font-family: monospace; font-size: 12px; margin-bottom: 10px; border: 1px solid #333; }
+        #shellOutput { flex: 1; background: #000; color: #0f0; padding: 10px; overflow-y: auto; font-family: monospace; font-size: 12px; margin-bottom: 10px; border: 1px solid #333; white-space: pre-wrap; }
         #shellInput { padding: 10px; background: #000; color: #fff; border: 1px solid #333; font-family: monospace; outline: none; }
         #fileList { flex: 1; overflow-y: auto; background: #000; border: 1px solid #333; padding: 5px; font-family: monospace; font-size: 12px; }
         .file-item { padding: 4px; cursor: pointer; border-bottom: 1px solid #111; }
         .file-item:hover { background: #222; }
-        button { background: #0e639c; color: white; border: none; padding: 8px 15px; cursor: pointer; }
+        button { background: #0e639c; color: white; border: none; padding: 8px 15px; cursor: pointer; border-radius: 4px; }
         button:hover { background: #1177bb; }
         
-        #contextMenu { position: absolute; display: none; background: #252525; border: 1px solid #444; padding: 5px 0; z-index: 100; color: white; box-shadow: 0 2px 10px rgba(0,0,0,0.5); border-radius: 4px; }
+        #contextMenu { position: absolute; display: none; background: #252525; border: 1px solid #444; padding: 5px 0; z-index: 1000; color: white; box-shadow: 0 2px 10px rgba(0,0,0,0.5); border-radius: 4px; }
         #contextMenu div { padding: 8px 15px; cursor: pointer; font-size: 14px; }
         #contextMenu div:hover { background: #0e639c; }
     </style>
@@ -146,6 +148,7 @@
                     const canvas = document.getElementById("screenCanvas");
                     const ctx = canvas.getContext("2d");
                     
+                    // Set canvas to exact pixel size of the remote screen
                     if (canvas.width !== img.width || canvas.height !== img.height) {
                         canvas.width = img.width;
                         canvas.height = img.height;
