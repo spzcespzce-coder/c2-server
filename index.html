@@ -18,9 +18,9 @@
         #main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
         #topbar { background: #1e1e1e; padding: 10px 20px; border-bottom: 1px solid #333; display: flex; justify-content: space-between; align-items: center; z-index: 5; }
         
-        /* 1:1 resolution with scrollbars */
-        #screenContainer { flex: 1; background: #000; overflow: auto; display: flex; justify-content: center; align-items: center; }
-        #screenCanvas { max-width: none; max-height: none; cursor: crosshair; }
+        /* Stretches the locked canvas to fill the container */
+        #screenContainer { flex: 1; background: #000; display: flex; overflow: hidden; position: relative; }
+        #screenCanvas { width: 100%; height: 100%; object-fit: fill; cursor: crosshair; display: block; }
         
         #tools { height: 200px; display: flex; background: #1e1e1e; border-top: 1px solid #333; z-index: 5; }
         #shell, #files { flex: 1; display: flex; flex-direction: column; padding: 10px; border-right: 1px solid #333; }
@@ -85,6 +85,8 @@
     let currentClient = "";
     let scaleX = 1, scaleY = 1;
     let contextTarget = "";
+    let lockedWidth = 0;
+    let lockedHeight = 0;
 
     function login() {
         const pass = document.getElementById("password").value;
@@ -149,17 +151,20 @@
                     const canvas = document.getElementById("screenCanvas");
                     const ctx = canvas.getContext("2d");
                     
-                    // Force the canvas to exactly match the remote resolution
-                    if (canvas.width !== img.width || canvas.height !== img.height) {
-                        canvas.width = img.width;
-                        canvas.height = img.height;
+                    // Lock resolution on the first frame of this client
+                    if (lockedWidth === 0 || lockedHeight === 0) {
+                        lockedWidth = img.width;
+                        lockedHeight = img.height;
+                        canvas.width = lockedWidth;
+                        canvas.height = lockedHeight;
                     }
                     
-                    ctx.drawImage(img, 0, 0);
+                    // Stretch the incoming frame to the locked resolution
+                    ctx.drawImage(img, 0, 0, lockedWidth, lockedHeight);
                     
                     const rect = canvas.getBoundingClientRect();
-                    scaleX = canvas.width / rect.width;
-                    scaleY = canvas.height / rect.height;
+                    scaleX = lockedWidth / rect.width;
+                    scaleY = lockedHeight / rect.height;
                     
                     URL.revokeObjectURL(img.src);
                 };
@@ -175,6 +180,10 @@
         document.getElementById("activeClient").innerText = name;
         document.getElementById("shellOutput").innerText = "";
         document.getElementById("fileList").innerHTML = "";
+        
+        // Unlock resolution when switching to a new PC
+        lockedWidth = 0;
+        lockedHeight = 0;
         
         const canvas = document.getElementById("screenCanvas");
         const ctx = canvas.getContext("2d");
