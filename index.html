@@ -168,6 +168,7 @@
                     const parts = e.data.split(":", 3);
                     if (parts[1] === currentClient) {
                         const payload = parts[2];
+                        console.log("Received from client:", payload); // <--- DEBUG LOG
                         if (payload.startsWith("SHELLOUT:")) {
                             document.getElementById("shellOutput").innerText += payload.substring(9) + "\n";
                             document.getElementById("shellOutput").scrollTop = document.getElementById("shellOutput").scrollHeight;
