@@ -34,13 +34,21 @@ async def admin_ws(websocket: WebSocket):
     try:
         while True:
             msg = await websocket.receive_text()
-            # msg format: "ClientName:action:x:y"
+            
+            # Handle client list request from the browser
+            if msg == "list":
+                names = ",".join(clients.keys())
+                await websocket.send_text(f"list:{names}")
+                continue
+                
+            # Handle commands (click/keyboard) to specific clients
             parts = msg.split(":")
-            name = parts[0]
-            if name in clients:
-                await clients[name].send_text(":".join(parts[1:]))
+            if len(parts) > 0:
+                name = parts[0]
+                if name in clients:
+                    await clients[name].send_text(":".join(parts[1:]))
     except WebSocketDisconnect:
-        admins.remove(websocket)
+        if websocket in admins: admins.remove(websocket)
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 8000))
