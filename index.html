@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>C2 Dashboard</title>
+    <style>
+        body { font-family: sans-serif; background: #111; color: #eee; }
+        #clients { margin-bottom: 20px; }
+        canvas { border: 1px solid #444; background: #000; }
+    </style>
+</head>
+<body>
+    <h2>Web C2 Admin</h2>
+    <select id="clientList" onchange="selectClient()">
+        <option value="">-- Select a Client --</option>
+    </select>
+    <canvas id="screen" width="1024" height="768"></canvas>
+    <script>
+        let ws;
+        let currentClient = "";
+        
+        function connectAdmin() {
+            const protocol = window.location.protocol === 'https:' ? 'wss://' : 'ws://';
+            ws = new WebSocket(protocol + window.location.host + '/ws/admin');
+            ws.binaryType = 'blob';
+            
+            ws.onmessage = (event) => {
+                if (event.data instanceof Blob) {
+                    const img = new Image();
+                    img.onload = () => {
+                        const canvas = document.getElementById('screen');
+                        const ctx = canvas.getContext('2d');
+                        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                    };
+                    img.src = URL.createObjectURL(event.data);
+                }
+            };
+        }
+
+        function selectClient() {
+            currentClient = document.getElementById('clientList').value;
+        }
+
+        // Mouse clicks
+        document.getElementById('screen').addEventListener('click', (e) => {
+            if (!currentClient || ws.readyState !== WebSocket.OPEN) return;
+            const rect = e.target.getBoundingClientRect();
+            const x = Math.round((e.clientX - rect.left) * (1920 / rect.width)); // assume 1920x1080
+            const y = Math.round((e.clientY - rect.top) * (1080 / rect.height));
+            ws.send(`${currentClient}:1:${x}:${y}`);
+        });
+
+        // Listen for client list updates (simple polling for now)
+        setInterval(() => {
+            const protocol = window.location.protocol === 'https:' ? 'wss://' : 'ws://';
+            const tmpWs = new WebSocket(protocol + window.location.host + '/ws/admin');
+            tmpWs.onopen = () => tmpWs.send("list");
+            tmpWs.onmessage = (e) => {
+                if (e.data.startsWith("list:")) {
+                    const list = e.data.split(":")[1].split(",");
+                    const sel = document.getElementById('clientList');
+                    sel.innerHTML = '<option value="">-- Select a Client --</option>';
+                    list.forEach(c => {
+                        if (c) sel.innerHTML += `<option value="${c}">${c}</option>`;
+                    });
+                }
+            };
+        }, 5000);
+
+        connectAdmin();
+    </script>
+</body>
+</html>
